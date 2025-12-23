@@ -5,8 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
-import { Switch } from "@/components/ui/switch";
-import { Loader2, Download, Presentation, Info } from "lucide-react";
+import { Loader2, Download, Presentation, Info, Toggle } from "lucide-react";
 
 export default function Home() {
   const [csvFile, setCsvFile] = useState<File | null>(null);
@@ -86,16 +85,13 @@ export default function Home() {
                       <h3 className="text-lg font-semibold">Imagen Principal</h3>
                       <span className="text-xs text-muted-foreground">(Opcional)</span>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className={`text-sm font-medium transition-colors ${useImage ? "text-primary" : "text-muted-foreground"}`}>
-                        {useImage ? "Activada" : "Desactivada"}
-                      </span>
-                      <Switch 
-                        checked={useImage}
-                        onCheckedChange={setUseImage}
-                        data-testid="toggle-image"
-                      />
-                    </div>
+                    <button 
+                      onClick={() => setUseImage(!useImage)}
+                      className={`px-3 py-1 rounded-lg text-sm font-medium transition-all ${useImage ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}
+                      data-testid="toggle-image"
+                    >
+                      {useImage ? "Activada" : "Desactivada"}
+                    </button>
                   </div>
                   {useImage && (
                     <div className="space-y-2 animate-in slide-in-from-top-2 duration-300">
