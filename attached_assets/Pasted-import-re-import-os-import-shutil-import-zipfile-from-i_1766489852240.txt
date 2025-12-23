@@ -1,0 +1,247 @@
+import re
+import os
+import shutil
+import zipfile
+from io import BytesIO
+from datetime import datetime, timedelta
+from pathlib import Path
+
+import pandas as pd
+import streamlit as st
+from pptx import Presentation
+from pptx.util import Inches, Pt
+from pptx.dml.color import RGBColor
+from pptx.enum.text import MSO_AUTO_SIZE, PP_ALIGN
+
+
+# ------------------------
+# Helpers (CSV parsing)
+# ------------------------
+
+def parse_time(t_str: str) -> str:
+    """Convierte horas tipo '8:00:PM' / '8:00 PM' / '08:00PM' a HH:MM."""
+    if pd.isna(t_str):
+        return ""
+    s = str(t_str).strip()
+
+    # Normaliza casos como 8:00:PM -> 8:00 PM
+    s = re.sub(r":\s*(AM|PM)$", r" \1", s, flags=re.IGNORECASE)
+    s = re.sub(r"(\d)(AM|PM)$", r"\1 \2", s, flags=re.IGNORECASE)
+
+    # Prueba varios formatos
+    for fmt in ("%I:%M %p", "%I:%M:%S %p", "%H:%M"):
+        try:
+            return datetime.strptime(s, fmt).strftime("%H:%M")
+        except Exception:
+            pass
+
+    return s  # fallback
+
+
+def get_weekend_start(date_obj: datetime) -> datetime:
+    """Devuelve el viernes del fin de semana (viernes/sábado/domingo)."""
+    weekday = date_obj.weekday()  # 0=Lunes ... 4=Viernes
+    days_to_subtract = weekday - 4
+    return date_obj - timedelta(days=days_to_subtract)
+
+
+# ------------------------
+# PPTX generation (sin plantilla: usa imagen izquierda)
+# ------------------------
+
+def create_pptx_for_day(day_events: pd.DataFrame,
+                        day_name: str,
+                        output_path: Path,
+                        banner_image_bytes: bytes):
+    prs = Presentation()
+    blank_layout = prs.slide_layouts[6]  # Blank
+
+    # Layout básico
+    slide_w = prs.slide_width
+    slide_h = prs.slide_height
+
+    banner_w = Inches(2.35)
+    padding = Inches(0.25)
+    content_left = banner_w + padding
+    right_pad = Inches(0.35)
+
+    title_top = Inches(0.35)
+    title_h = Inches(0.75)
+    title_w = slide_w - content_left - right_pad
+
+    content_top = title_top + title_h + Inches(0.15)
+    content_h = slide_h - content_top - Inches(0.35)
+    content_w = title_w
+
+    # Estilos
+    title_font = "Arial"
+    title_size = Pt(32)
+
+    body_font = "Arial"
+    body_size = Pt(18)
+    body_color = RGBColor(0, 0, 0)
+
+    # Agrupar por location
+    locations = day_events["location_name"].dropna().unique()
+
+    for loc in locations:
+        loc_events = day_events[day_events["location_name"] == loc].sort_values("start_time_24")
+
+        slide = prs.slides.add_slide(blank_layout)
+
+        # Imagen izquierda
+        slide.shapes.add_picture(BytesIO(banner_image_bytes), 0, 0, width=banner_w, height=slide_h)
+
+        # Título (auto-fit para evitar solape)
+        title_box = slide.shapes.add_textbox(content_left, title_top, title_w, title_h)
+        tf_t = title_box.text_frame
+        tf_t.clear()
+        tf_t.word_wrap = True
+        tf_t.auto_size = MSO_AUTO_SIZE.TEXT_TO_FIT_SHAPE
+
+        p_t = tf_t.paragraphs[0]
+        p_t.alignment = PP_ALIGN.LEFT
+        run_t = p_t.add_run()
+        run_t.text = f"{day_name} {loc}"
+        run_t.font.name = title_font
+        run_t.font.size = title_size
+        run_t.font.bold = True
+        run_t.font.color.rgb = RGBColor(0, 0, 0)
+
+        # Caja de contenido (siempre debajo del título)
+        textbox = slide.shapes.add_textbox(content_left, content_top, content_w, content_h)
+        tf = textbox.text_frame
+        tf.clear()
+        tf.word_wrap = True
+
+        first = True
+        for _, row in loc_events.iterrows():
+            p = tf.paragraphs[0] if first else tf.add_paragraph()
+            first = False
+
+            start = row.get("start_time_24", "")
+            end = row.get("end_time_24", "")
+            name = row.get("event_name", "")
+
+            run = p.add_run()
+            run.text = f"{start}-{end} {name}"
+            run.font.name = body_font
+            run.font.size = body_size
+            run.font.color.rgb = body_color
+
+            # Edad: si event_type_2 no es "12-30"
+            etype = str(row.get("event_type_2", "")).strip()
+            if etype and etype.lower() != "nan" and etype != "12-30":
+                m = re.search(r"\d+", etype)
+                if m:
+                    run_age = p.add_run()
+                    run_age.text = f" +{m.group(0)}"
+                    run_age.font.name = body_font
+                    run_age.font.size = body_size
+                    run_age.font.color.rgb = RGBColor(255, 0, 0)
+
+    prs.save(str(output_path))
+
+
+def generate_all(csv_bytes: bytes, banner_bytes: bytes, out_dir: Path):
+    # Lee CSV desde bytes
+    df = pd.read_csv(BytesIO(csv_bytes))
+
+    # Ajusta columnas esperadas (si faltan, peta con error claro)
+    required = ["event_start_date", "event_start_time", "event_end_time",
+                "location_name", "event_name", "event_type_2"]
+    missing = [c for c in required if c not in df.columns]
+    if missing:
+        raise ValueError(f"Faltan columnas en el CSV: {missing}")
+
+    df["dt_date"] = pd.to_datetime(df["event_start_date"], format="%m/%d/%Y", errors="coerce")
+    if df["dt_date"].isna().all():
+        raise ValueError("No pude parsear 'event_start_date'. ¿Seguro que está en formato mm/dd/YYYY?")
+
+    df["start_time_24"] = df["event_start_time"].apply(parse_time)
+    df["end_time_24"] = df["event_end_time"].apply(parse_time)
+
+    df["weekend_start"] = df["dt_date"].apply(get_weekend_start)
+    weekends_sorted = sorted(df["weekend_start"].dropna().unique())
+    weekend_map = {date: i + 1 for i, date in enumerate(weekends_sorted)}
+    df["folder_id"] = df["weekend_start"].map(weekend_map)
+
+    day_map = {4: "Venres", 5: "Sábado"}
+    df["day_name"] = df["dt_date"].apply(lambda d: day_map.get(d.weekday(), "Otro"))
+
+    # Limpia salida
+    if out_dir.exists():
+        shutil.rmtree(out_dir)
+    out_dir.mkdir(parents=True, exist_ok=True)
+
+    # Genera por carpeta (fin de semana)
+    for folder_id, group in df.groupby("folder_id"):
+        folder_path = out_dir / str(folder_id)
+        folder_path.mkdir(parents=True, exist_ok=True)
+
+        events_fri = group[group["day_name"] == "Venres"]
+        if not events_fri.empty:
+            create_pptx_for_day(events_fri, "Venres", folder_path / "Venres.pptx", banner_bytes)
+
+        events_sat = group[group["day_name"] == "Sábado"]
+        if not events_sat.empty:
+            create_pptx_for_day(events_sat, "Sábado", folder_path / "Sábado.pptx", banner_bytes)
+
+
+def zip_folder(folder: Path) -> bytes:
+    buf = BytesIO()
+    with zipfile.ZipFile(buf, "w", zipfile.ZIP_DEFLATED) as z:
+        for p in folder.rglob("*"):
+            if p.is_file():
+                z.write(p, arcname=str(p.relative_to(folder)))
+    buf.seek(0)
+    return buf.read()
+
+
+# ------------------------
+# Streamlit UI
+# ------------------------
+
+st.set_page_config(page_title="Noites PPTX Generator", layout="centered")
+
+st.title("Noites · Generador de PPTX")
+st.caption("Sube el CSV y la imagen de la izquierda. Genera carpetas en tu Escritorio.")
+
+csv_file = st.file_uploader("1) Sube el CSV", type=["csv"])
+img_file = st.file_uploader("2) Sube la imagen (izquierda)", type=["png", "jpg", "jpeg"])
+
+default_name = f"Presentaciones_Generadas_{datetime.now().strftime('%Y%m%d_%H%M%S')}"
+folder_name = st.text_input("Nombre carpeta en Escritorio", value=default_name)
+
+desktop = Path.home() / "Desktop"
+out_dir = desktop / folder_name
+
+col1, col2 = st.columns(2)
+with col1:
+    st.write("Salida:")
+    st.code(str(out_dir))
+
+with col2:
+    st.write("Notas:")
+    st.write("- Se crean subcarpetas 1,2,3... por fin de semana.\n- Slides por ubicación.")
+
+if st.button("Generar", type="primary", disabled=not (csv_file and img_file)):
+    try:
+        csv_bytes = csv_file.getvalue()
+        banner_bytes = img_file.getvalue()
+
+        generate_all(csv_bytes, banner_bytes, out_dir)
+
+        st.success(f"✅ Generado en: {out_dir}")
+
+        # ZIP descargable desde la UI
+        z = zip_folder(out_dir)
+        st.download_button(
+            "Descargar ZIP",
+            data=z,
+            file_name=f"{folder_name}.zip",
+            mime="application/zip"
+        )
+
+    except Exception as e:
+        st.error(f"❌ Error: {e}")
