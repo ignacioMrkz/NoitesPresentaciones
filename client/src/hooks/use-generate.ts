@@ -4,7 +4,7 @@ import { useToast } from "@/hooks/use-toast";
 
 interface GenerateParams {
   csvFile: File;
-  imageFile: File;
+  imageFile: File | null;
   folderName: string;
 }
 
@@ -15,7 +15,9 @@ export function useGeneratePPTX() {
     mutationFn: async ({ csvFile, imageFile, folderName }: GenerateParams) => {
       const formData = new FormData();
       formData.append("csv", csvFile);
-      formData.append("image", imageFile);
+      if (imageFile) {
+        formData.append("image", imageFile);
+      }
       formData.append("folderName", folderName);
 
       const res = await fetch(api.generate.path, {

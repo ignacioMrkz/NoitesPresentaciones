@@ -5,29 +5,32 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Card } from "@/components/ui/card";
+import { Switch } from "@/components/ui/switch";
 import { Loader2, Download, Presentation, Info } from "lucide-react";
 
 export default function Home() {
   const [csvFile, setCsvFile] = useState<File | null>(null);
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [folderName, setFolderName] = useState<string>("");
+  const [useImage, setUseImage] = useState<boolean>(false);
   
   const { mutate: generate, isPending } = useGeneratePPTX();
 
   const handleGenerate = () => {
-    if (!csvFile || !imageFile) return;
+    if (!csvFile) return;
+    if (useImage && !imageFile) return;
 
     // Default folder name if empty
     const finalFolderName = folderName.trim() || `Presentaciones_${new Date().toISOString().slice(0, 10).replace(/-/g, "")}`;
     
     generate({
       csvFile,
-      imageFile,
+      imageFile: useImage ? imageFile : null,
       folderName: finalFolderName
     });
   };
 
-  const isReady = !!csvFile && !!imageFile;
+  const isReady = !!csvFile && (useImage ? !!imageFile : true);
 
   return (
     <div className="min-h-screen bg-slate-50 relative overflow-hidden">
@@ -75,23 +78,45 @@ export default function Home() {
                   </p>
                 </div>
 
-                {/* Step 2: Image Upload */}
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="flex items-center justify-center w-6 h-6 rounded-full bg-primary/10 text-primary text-xs font-bold">2</span>
-                    <h3 className="text-lg font-semibold">Imagen Principal</h3>
+                {/* Step 2: Image Upload (Optional) */}
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center gap-2">
+                      <span className="flex items-center justify-center w-6 h-6 rounded-full bg-primary/10 text-primary text-xs font-bold">2</span>
+                      <h3 className="text-lg font-semibold">Imagen Principal</h3>
+                      <span className="text-xs text-muted-foreground">(Opcional)</span>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className={`text-sm font-medium transition-colors ${useImage ? "text-primary" : "text-muted-foreground"}`}>
+                        {useImage ? "Activada" : "Desactivada"}
+                      </span>
+                      <Switch 
+                        checked={useImage}
+                        onCheckedChange={setUseImage}
+                        data-testid="toggle-image"
+                      />
+                    </div>
                   </div>
-                  <FileUpload 
-                    label="Sube la imagen (izquierda)" 
-                    accept=".png,.jpg,.jpeg"
-                    value={imageFile}
-                    onChange={setImageFile}
-                    icon="image"
-                    required
-                  />
-                  <p className="text-xs text-muted-foreground pl-8">
-                    Se colocará en el lado izquierdo de la diapositiva.
-                  </p>
+                  {useImage && (
+                    <div className="space-y-2 animate-in slide-in-from-top-2 duration-300">
+                      <FileUpload 
+                        label="Sube la imagen (izquierda)" 
+                        accept=".png,.jpg,.jpeg"
+                        value={imageFile}
+                        onChange={setImageFile}
+                        icon="image"
+                        required={false}
+                      />
+                      <p className="text-xs text-muted-foreground pl-0">
+                        Se colocará en el lado izquierdo de la diapositiva.
+                      </p>
+                    </div>
+                  )}
+                  {!useImage && (
+                    <p className="text-xs text-muted-foreground pl-0 italic">
+                      Se usará un fondo de color sólido en lugar de una imagen.
+                    </p>
+                  )}
                 </div>
 
                 {/* Step 3: Folder Name */}
