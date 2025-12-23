@@ -2,11 +2,13 @@ import type { Express } from "express";
 import type { Server } from "http";
 import multer from "multer";
 import { parse } from "csv-parse/sync";
-import PptxGenJS from "pptxgenjs";
+import * as PptxGenJSModule from "pptxgenjs";
 import archiver from "archiver";
 import { storage } from "./storage";
 import { api } from "@shared/routes";
-import { addDays, format, parse as parseDate, startOfDay } from "date-fns";
+import { addDays, format, parse as parseDate } from "date-fns";
+
+const PptxGenJS = (PptxGenJSModule as any).default || PptxGenJSModule;
 
 // Multer setup for in-memory file handling
 const upload = multer({
@@ -60,8 +62,8 @@ export async function registerRoutes(
       const imageFile = files['image']?.[0];
       const folderName = req.body.folderName || `Presentaciones_${format(new Date(), "yyyyMMdd_HHmmss")}`;
 
-      if (!csvFile || !imageFile) {
-        return res.status(400).json({ message: "CSV and Image files are required" });
+      if (!csvFile) {
+        return res.status(400).json({ message: "CSV file is required" });
       }
 
       // Parse CSV
@@ -159,16 +161,26 @@ export async function registerRoutes(
 
             const slide = pres.addSlide();
 
-            // Banner Image (Left)
-            // PptxGenJS supports data URLs or base64
-            const imageBase64 = `data:image/png;base64,${imageFile.buffer.toString('base64')}`;
-            slide.addImage({ 
-              data: imageBase64, 
-              x: 0, 
-              y: 0, 
-              w: bannerW, 
-              h: slideH 
-            });
+            // Banner Image (Left) or solid background
+            if (imageFile) {
+              const imageBase64 = `data:image/png;base64,${imageFile.buffer.toString('base64')}`;
+              slide.addImage({ 
+                data: imageBase64, 
+                x: 0, 
+                y: 0, 
+                w: bannerW, 
+                h: slideH 
+              });
+            } else {
+              // Use a solid color background if no image
+              slide.addShape("rect", {
+                x: 0,
+                y: 0,
+                w: bannerW,
+                h: slideH,
+                fill: { color: "4472C4" }
+              });
+            }
 
             // Title
             slide.addText(`${dayName} ${loc}`, {
