@@ -1,11 +1,7 @@
 import { useState } from "react";
 import { FileUpload } from "@/components/FileUpload";
 import { useGeneratePPTX } from "@/hooks/use-generate";
-import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
-import { Card } from "@/components/ui/card";
-import { Loader2, Download, Presentation, Info, Toggle } from "lucide-react";
+import { Loader2, Minus, Square, X, Monitor, FolderOpen, Save, FileSpreadsheet, Image as ImageIcon, Settings } from "lucide-react";
 
 export default function Home() {
   const [csvFile, setCsvFile] = useState<File | null>(null);
@@ -20,7 +16,7 @@ export default function Home() {
     if (useImage && !imageFile) return;
 
     // Default folder name if empty
-    const finalFolderName = folderName.trim() || `Presentaciones_${new Date().toISOString().slice(0, 10).replace(/-/g, "")}`;
+    const finalFolderName = folderName.trim() || `Presentation_${new Date().toISOString().slice(0, 10).replace(/-/g, "")}`;
     
     generate({
       csvFile,
@@ -32,171 +28,178 @@ export default function Home() {
   const isReady = !!csvFile && (useImage ? !!imageFile : true);
 
   return (
-    <div className="min-h-screen bg-slate-50 relative overflow-hidden">
-      {/* Decorative background elements */}
-      <div className="absolute top-0 left-0 w-full h-96 bg-gradient-to-br from-primary to-purple-600 opacity-10 pointer-events-none" />
-      <div className="absolute -top-24 -right-24 w-96 h-96 rounded-full bg-accent/20 blur-3xl pointer-events-none" />
-      <div className="absolute top-1/2 -left-24 w-72 h-72 rounded-full bg-primary/10 blur-3xl pointer-events-none" />
-
-      <main className="container max-w-4xl mx-auto px-4 py-12 relative z-10">
-        <header className="text-center mb-12 animate-in slide-in-from-top-4 duration-500">
-          <div className="inline-flex items-center justify-center p-3 bg-white rounded-2xl shadow-lg shadow-primary/10 mb-6">
-            <Presentation className="w-8 h-8 text-primary" />
+    <div className="min-h-screen flex items-center justify-center p-4">
+      
+      {/* Main XP Window */}
+      <div className="xp-window w-full max-w-2xl relative">
+        
+        {/* Title Bar */}
+        <div className="xp-title-bar h-8 select-none">
+          <div className="flex items-center gap-2">
+            <Monitor className="w-4 h-4 text-white" />
+            <span className="font-bold text-white text-[13px] tracking-wide shadow-black drop-shadow-md">Nachinho Hacks XP - Profesional Edition</span>
           </div>
-          <h1 className="text-4xl md:text-5xl font-extrabold text-slate-900 tracking-tight mb-4">
-            Generador de PPTX
-          </h1>
-          <p className="text-lg text-slate-600 max-w-2xl mx-auto">
-            Automatiza la creación de diapositivas a partir de datos CSV e imágenes. 
-            Sube tus archivos y obtén un ZIP listo para usar.
-          </p>
-        </header>
-
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 items-start">
-          {/* Main Form Card */}
-          <div className="md:col-span-2">
-            <Card className="glass-card rounded-2xl p-6 md:p-8 animate-slide-up" style={{ animationDelay: "100ms" }}>
-              <div className="space-y-8">
-                
-                {/* Step 1: CSV Upload */}
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="flex items-center justify-center w-6 h-6 rounded-full bg-primary/10 text-primary text-xs font-bold">1</span>
-                    <h3 className="text-lg font-semibold">Datos CSV</h3>
-                  </div>
-                  <FileUpload 
-                    label="Sube el archivo CSV" 
-                    accept=".csv"
-                    value={csvFile}
-                    onChange={setCsvFile}
-                    icon="csv"
-                    required
-                  />
-                  <p className="text-xs text-muted-foreground pl-8">
-                    El archivo debe contener las columnas requeridas para el template.
-                  </p>
-                </div>
-
-                {/* Step 2: Image Upload (Optional) */}
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center gap-2">
-                      <span className="flex items-center justify-center w-6 h-6 rounded-full bg-primary/10 text-primary text-xs font-bold">2</span>
-                      <h3 className="text-lg font-semibold">Imagen Principal</h3>
-                      <span className="text-xs text-muted-foreground">(Opcional)</span>
-                    </div>
-                    <button 
-                      onClick={() => setUseImage(!useImage)}
-                      className={`px-3 py-1 rounded-lg text-sm font-medium transition-all ${useImage ? "bg-primary text-primary-foreground" : "bg-muted text-muted-foreground"}`}
-                      data-testid="toggle-image"
-                    >
-                      {useImage ? "Activada" : "Desactivada"}
-                    </button>
-                  </div>
-                  {useImage && (
-                    <div className="space-y-2 animate-in slide-in-from-top-2 duration-300">
-                      <FileUpload 
-                        label="Sube la imagen (izquierda)" 
-                        accept=".png,.jpg,.jpeg"
-                        value={imageFile}
-                        onChange={setImageFile}
-                        icon="image"
-                        required={false}
-                      />
-                      <p className="text-xs text-muted-foreground pl-0">
-                        Se colocará en el lado izquierdo de la diapositiva.
-                      </p>
-                    </div>
-                  )}
-                  {!useImage && (
-                    <p className="text-xs text-muted-foreground pl-0 italic">
-                      Se usará un fondo de color sólido en lugar de una imagen.
-                    </p>
-                  )}
-                </div>
-
-                {/* Step 3: Folder Name */}
-                <div className="space-y-2">
-                  <div className="flex items-center gap-2 mb-1">
-                    <span className="flex items-center justify-center w-6 h-6 rounded-full bg-primary/10 text-primary text-xs font-bold">3</span>
-                    <h3 className="text-lg font-semibold">Configuración</h3>
-                  </div>
-                  <div className="pl-0">
-                    <Label htmlFor="folderName" className="mb-2 block font-medium">Nombre de la carpeta de salida</Label>
-                    <Input
-                      id="folderName"
-                      placeholder="Ej. Presentaciones_Enero_2024"
-                      value={folderName}
-                      onChange={(e) => setFolderName(e.target.value)}
-                      className="h-12 rounded-xl border-border bg-white/50 focus:bg-white transition-all"
-                    />
-                    <p className="text-xs text-muted-foreground mt-2">
-                      Si se deja vacío, se usará la fecha actual automáticamente.
-                    </p>
-                  </div>
-                </div>
-
-                {/* Submit Action */}
-                <div className="pt-4 border-t border-border/50">
-                  <Button
-                    onClick={handleGenerate}
-                    disabled={!isReady || isPending}
-                    className="w-full h-14 text-lg font-semibold rounded-xl shadow-lg shadow-primary/20 hover:shadow-primary/30 transition-all duration-300"
-                  >
-                    {isPending ? (
-                      <>
-                        <Loader2 className="w-5 h-5 mr-2 animate-spin" />
-                        Generando y Comprimiendo...
-                      </>
-                    ) : (
-                      <>
-                        <Download className="w-5 h-5 mr-2" />
-                        Generar Presentaciones
-                      </>
-                    )}
-                  </Button>
-                </div>
-              </div>
-            </Card>
-          </div>
-
-          {/* Info/Instructions Sidebar */}
-          <div className="md:col-span-1 space-y-6 animate-slide-up" style={{ animationDelay: "200ms" }}>
-            <Card className="bg-white rounded-2xl p-6 border border-border shadow-sm">
-              <h3 className="font-display font-bold text-lg mb-4 flex items-center gap-2">
-                <Info className="w-5 h-5 text-accent" />
-                Instrucciones
-              </h3>
-              <ul className="space-y-4 text-sm text-slate-600">
-                <li className="flex gap-3">
-                  <div className="w-1.5 h-1.5 rounded-full bg-accent mt-1.5 shrink-0" />
-                  <p>Asegúrate de que tu CSV tenga codificación UTF-8 para evitar problemas con caracteres especiales.</p>
-                </li>
-                <li className="flex gap-3">
-                  <div className="w-1.5 h-1.5 rounded-full bg-accent mt-1.5 shrink-0" />
-                  <p>Las imágenes con relación de aspecto vertical funcionan mejor para el diseño de división izquierda.</p>
-                </li>
-                <li className="flex gap-3">
-                  <div className="w-1.5 h-1.5 rounded-full bg-accent mt-1.5 shrink-0" />
-                  <p>El proceso puede tardar unos segundos dependiendo de la cantidad de filas en tu CSV.</p>
-                </li>
-              </ul>
-            </Card>
-
-            <div className="bg-gradient-to-br from-primary/5 to-purple-500/5 rounded-2xl p-6 border border-primary/10">
-              <h4 className="font-bold text-primary mb-2">¿Necesitas ayuda?</h4>
-              <p className="text-sm text-slate-600 mb-4">
-                Verifica que las columnas del CSV coincidan con los placeholders del template maestro.
-              </p>
-            </div>
+          <div className="flex items-center gap-1">
+            <button className="w-5 h-5 bg-[#0050E6] rounded-[3px] border border-white/30 flex items-center justify-center hover:brightness-110 active:brightness-90">
+              <Minus className="w-3 h-3 text-white" strokeWidth={4} />
+            </button>
+            <button className="w-5 h-5 bg-[#0050E6] rounded-[3px] border border-white/30 flex items-center justify-center hover:brightness-110 active:brightness-90">
+              <Square className="w-2.5 h-2.5 text-white" strokeWidth={4} />
+            </button>
+            <button className="w-5 h-5 bg-[#E64032] rounded-[3px] border border-white/30 flex items-center justify-center hover:brightness-110 active:brightness-90">
+              <X className="w-3 h-3 text-white" strokeWidth={4} />
+            </button>
           </div>
         </div>
-      </main>
-      
-      {/* Footer */}
-      <footer className="py-8 text-center text-slate-400 text-sm">
-        <p>© {new Date().getFullYear()} Noites · Generador Automático de PPTX</p>
-      </footer>
+
+        {/* Menu Bar (Visual only) */}
+        <div className="bg-[#ECE9D8] px-2 py-1 border-b border-[#D0D0BF] flex gap-4 text-black text-xs">
+          <span className="hover:bg-[#316AC5] hover:text-white px-2 cursor-default">Archivo</span>
+          <span className="hover:bg-[#316AC5] hover:text-white px-2 cursor-default">Editar</span>
+          <span className="hover:bg-[#316AC5] hover:text-white px-2 cursor-default">Vista</span>
+          <span className="hover:bg-[#316AC5] hover:text-white px-2 cursor-default">Herramientas</span>
+          <span className="hover:bg-[#316AC5] hover:text-white px-2 cursor-default">Ayuda XP</span>
+        </div>
+
+        {/* Toolbar (Visual only) */}
+        <div className="bg-[#ECE9D8] px-2 py-1 border-b border-white flex gap-2 mb-1">
+           <div className="h-6 w-[1px] bg-[#9E9E9E] mx-1"></div>
+           <button className="p-1 hover:bg-[#C1D2EE] border border-transparent hover:border-[#316AC5] rounded-sm">
+             <FolderOpen className="w-5 h-5 text-[#215DC6]" />
+           </button>
+           <button className="p-1 hover:bg-[#C1D2EE] border border-transparent hover:border-[#316AC5] rounded-sm">
+             <Save className="w-5 h-5 text-[#215DC6]" />
+           </button>
+        </div>
+
+        {/* Content Area */}
+        <div className="p-3 bg-[#ECE9D8] flex gap-4">
+          
+          {/* Left Sidebar (Tasks) */}
+          <div className="w-48 hidden md:block">
+            <div className="bg-[#7BA2CE] rounded-t-md overflow-hidden">
+               <div className="bg-gradient-to-r from-white/30 to-transparent p-2 flex justify-between items-center cursor-pointer">
+                 <span className="font-bold text-[#215DC6]">Tareas de Nachinho</span>
+                 <div className="bg-white/50 rounded-full p-0.5">
+                   <div className="w-3 h-3 border-t-2 border-r-2 border-[#215DC6] rotate-45 transform mt-0.5 mr-0.5"></div>
+                 </div>
+               </div>
+            </div>
+            <div className="bg-[#D6DFF7] p-3 border-x border-b border-white space-y-2 mb-4">
+               <div className="flex items-center gap-2 text-[#215DC6] hover:underline cursor-pointer">
+                 <FileSpreadsheet className="w-4 h-4" />
+                 <span>Importar CSV (sin miedo)</span>
+               </div>
+               <div className="flex items-center gap-2 text-[#215DC6] hover:underline cursor-pointer">
+                 <ImageIcon className="w-4 h-4" />
+                 <span>Agregar Imagen (queda fachero)</span>
+               </div>
+               <div className="flex items-center gap-2 text-[#215DC6] hover:underline cursor-pointer">
+                 <Settings className="w-4 h-4" />
+                 <span>Configuración de salida</span>
+               </div>
+            </div>
+
+            <div className="bg-[#7BA2CE] rounded-t-md overflow-hidden">
+               <div className="bg-gradient-to-r from-white/30 to-transparent p-2 flex justify-between items-center">
+                 <span className="font-bold text-[#215DC6]">Detalles secretos</span>
+               </div>
+            </div>
+            <div className="bg-[#D6DFF7] p-3 border-x border-b border-white text-xs text-[#1E395B] min-h-[100px]">
+              <p>Nachinho Hacks XP</p>
+              <p className="mt-2">Genera presentaciones con magia XP y buen humor.</p>
+            </div>
+          </div>
+
+          {/* Main Content Form */}
+          <div className="flex-1">
+            <div className="xp-group-box mb-4">
+              <span className="xp-group-legend">Paso 1: Origen de Datos</span>
+              <div className="mt-2">
+                <p className="mb-2 text-[#1E395B]">Selecciona el CSV con tu agenda (prometo no romper nada):</p>
+                <FileUpload 
+                  label="CSV File location:" 
+                  accept=".csv"
+                  value={csvFile}
+                  onChange={setCsvFile}
+                  icon="csv"
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="xp-group-box mb-4">
+              <div className="flex justify-between items-center mb-2">
+                 <span className="xp-group-legend">Paso 2: Activos Visuales</span>
+                 <div className="flex items-center gap-2 absolute top-[-10px] right-2 bg-[#ECE9D8] px-1">
+                    <input 
+                      type="checkbox" 
+                      id="useImage" 
+                      checked={useImage} 
+                      onChange={() => setUseImage(!useImage)}
+                      className="w-3 h-3"
+                    />
+                    <label htmlFor="useImage" className="text-[#1E395B] cursor-pointer select-none">Incluir Imagen (más bonito)</label>
+                 </div>
+              </div>
+              
+              <div className={`mt-2 transition-opacity ${useImage ? 'opacity-100' : 'opacity-50 pointer-events-none'}`}>
+                <p className="mb-2 text-[#1E395B]">Elige la imagen principal para la diapositiva:</p>
+                <FileUpload 
+                  label="Image File location:" 
+                  accept=".png,.jpg,.jpeg"
+                  value={imageFile}
+                  onChange={setImageFile}
+                  icon="image"
+                  required={false}
+                />
+              </div>
+            </div>
+
+            <div className="xp-group-box mb-6">
+              <span className="xp-group-legend">Paso 3: Salida</span>
+              <div className="mt-2 flex items-center gap-4">
+                 <label htmlFor="folderName" className="text-[#1E395B] whitespace-nowrap">Nombre de carpeta:</label>
+                 <input
+                    id="folderName"
+                    placeholder="Auto-generated if empty"
+                    value={folderName}
+                    onChange={(e) => setFolderName(e.target.value)}
+                    className="xp-input w-full"
+                  />
+              </div>
+            </div>
+
+            <div className="flex justify-end gap-2 pt-2 border-t border-[#D0D0BF]">
+               <button className="xp-button w-24" title="Cancelar (no recomendado)">
+                  Cancelar
+               </button>
+               <button 
+                  onClick={handleGenerate}
+                  disabled={!isReady || isPending}
+                  className="xp-button xp-button-primary w-28 flex items-center justify-center gap-1 disabled:opacity-50"
+                  title="Generar magia XP"
+               >
+                  {isPending ? <Loader2 className="w-3 h-3 animate-spin" /> : null}
+                  Generar XP
+               </button>
+            </div>
+
+          </div>
+        </div>
+        
+        {/* Status Bar */}
+        <div className="bg-[#ECE9D8] border-t border-[#D0D0BF] p-1 flex justify-between text-[10px] text-[#1E395B] shadow-inner inset-x-0 bottom-0">
+          <div className="border border-[#9E9E9E] bg-[#ECE9D8] px-2 py-0.5 w-1/2 shadow-inner inset">
+            {isPending ? "Generando archivos... por favor no apagar el PC" : "Listo para hacer magia"}
+          </div>
+          <div className="border border-[#9E9E9E] bg-[#ECE9D8] px-2 py-0.5 w-24 shadow-inner inset flex items-center gap-1">
+             <div className="w-2 h-2 bg-green-500 rounded-full border border-green-700"></div>
+             Online
+          </div>
+        </div>
+
+      </div>
     </div>
   );
 }

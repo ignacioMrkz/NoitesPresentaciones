@@ -2,7 +2,7 @@ import type { Express } from "express";
 import type { Server } from "http";
 import multer from "multer";
 import { parse } from "csv-parse/sync";
-import PptxGenJS from "pptxgenjs";
+import pptxgen from "pptxgenjs";
 import archiver from "archiver";
 import { storage } from "./storage";
 import { api } from "@shared/routes";
@@ -24,7 +24,9 @@ function parseTime(tStr: string): string {
     try {
       const d = parseDate(s, fmt, new Date());
       if (!isNaN(d.getTime())) {
-        return format(d, "HH:mm");
+        const result = format(d, "HH:mm");
+        if (result === "23:59") return "00:00";
+        return result;
       }
     } catch (e) {}
   }
@@ -58,7 +60,7 @@ export async function registerRoutes(
         columns: true,
         skip_empty_lines: true,
         trim: true
-      });
+      }) as Array<Record<string, string>>;
 
       const required = ["event_start_date", "event_start_time", "event_end_time", "location_name", "event_name", "event_type_2"];
       if (records.length > 0) {
@@ -89,8 +91,9 @@ export async function registerRoutes(
       const weekends = new Map<string, any[]>();
       processedEvents.forEach((ev: any) => {
         const key = ev.weekend_start.getTime();
-        if (!weekends.has(key)) weekends.set(key, []);
-        weekends.get(key).push(ev);
+        if (!weekends.has(String(key))) weekends.set(String(key), []);
+        const arr = weekends.get(String(key))!;
+        arr.push(ev);
       });
 
       const sortedKeys = Array.from(weekends.keys()).sort();
@@ -108,26 +111,29 @@ export async function registerRoutes(
         const days = ["Venres", "Sábado"];
         
         for (const dayName of days) {
+          if (!groupEvents) continue;
           const dayEvents = groupEvents.filter((e: any) => e.day_name === dayName);
           
           if (dayEvents.length === 0) continue;
 
           try {
-            const pres = new PptxGenJS();
+            // @ts-ignore
+            const pres = new pptxgen.default();
 
             const slideW = 10;
             const slideH = 5.625;
-            const bannerW = 2.35;
+            // Updated layout: Image is square top-left, 25% width (approx 2.5 inches)
+            const imageSize = 2.5;
             const padding = 0.25;
-            const contentLeft = bannerW + padding;
+            const contentLeft = imageSize + padding;
             const rightPad = 0.35;
             const titleTop = 0.35;
             const titleH = 0.75;
             const titleW = slideW - contentLeft - rightPad;
-            const contentTop = titleTop + titleH + 0.15;
+            const contentTop = titleTop + titleH + 0.35; // Increased spacing to avoid overlap
             const contentH = slideH - contentTop - 0.35;
 
-            const locations = [...new Set(dayEvents.map((e: any) => e["location_name"]))];
+            const locations = Array.from(new Set(dayEvents.map((e: any) => e["location_name"])));
 
             for (const loc of locations) {
               const locEvents = dayEvents
@@ -147,42 +153,43 @@ export async function registerRoutes(
                     data: dataUrl,
                     x: 0,
                     y: 0,
-                    w: bannerW,
-                    h: slideH
+                    w: imageSize,
+                    h: imageSize
                   });
                 } catch (imgErr) {
                   console.error("Image error, using fallback:", imgErr);
                   slide.addShape("rect", {
                     x: 0,
                     y: 0,
-                    w: bannerW,
-                    h: slideH,
-                    fill: { color: "4472C4" }
+                    w: imageSize,
+                    h: imageSize,
+                    fill: { color: "FFFFFF" }
                   });
                 }
               } else {
                 slide.addShape("rect", {
                   x: 0,
                   y: 0,
-                  w: bannerW,
-                  h: slideH,
-                  fill: { color: "4472C4" }
+                  w: imageSize,
+                  h: imageSize,
+                  fill: { color: "FFFFFF" }
                 });
               }
 
               slide.addText(`${dayName} ${loc}`, {
-                x: contentLeft,
+                x: 0,
                 y: titleTop,
-                w: titleW,
+                w: slideW,
                 h: titleH,
                 fontFace: "Arial",
                 fontSize: 32,
                 bold: true,
                 color: "000000",
-                align: "left"
+                align: "center",
+                valign: "middle"
               });
 
-              const eventLines = locEvents.map((ev: any) => {
+              const textItems = locEvents.map((ev: any) => {
                 const start = ev.start_time_24 || "";
                 const end = ev.end_time_24 || "";
                 const name = ev.event_name || "";
@@ -195,18 +202,20 @@ export async function registerRoutes(
                     line += ` +${match[0]}`;
                   }
                 }
-                return line;
+                return { text: line, options: { breakLine: true } };
               });
 
-              slide.addText(eventLines.join("\n"), {
+              slide.addText(textItems, {
                 x: contentLeft,
                 y: contentTop,
                 w: titleW,
                 h: contentH,
                 fontFace: "Arial",
-                fontSize: 14,
+                fontSize: 16,
                 color: "000000",
-                valign: "top"
+                valign: "top",
+                align: "left",
+                lineSpacing: 28,
               });
             }
 

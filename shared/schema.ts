@@ -1,12 +1,13 @@
-import { pgTable, text, serial, timestamp } from "drizzle-orm/pg-core";
+import { sqliteTable, text, integer } from "drizzle-orm/sqlite-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
+import { sql } from "drizzle-orm";
 
 // We keep a log of generations, though the files are processed on-the-fly
-export const generations = pgTable("generations", {
-  id: serial("id").primaryKey(),
+export const generations = sqliteTable("generations", {
+  id: integer("id").primaryKey({ autoIncrement: true }),
   folderName: text("folder_name").notNull(),
-  createdAt: timestamp("created_at").defaultNow(),
+  createdAt: text("created_at").default(sql`CURRENT_TIMESTAMP`),
 });
 
 export const insertGenerationSchema = createInsertSchema(generations).pick({
